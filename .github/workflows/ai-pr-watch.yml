@@ -1,0 +1,32 @@
+name: AI PR Watch
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # 每 6 小时一次（UTC）
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-pr-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/create-github-app-token@v1
+        id: app-token
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: oceditor
+
+      - name: Run AI PR watch
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PRIVATE_REPO: oceditor/oceditor-private
+        run: python3 scripts/ai_pr_watch.py
