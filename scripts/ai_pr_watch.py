@@ -82,6 +82,11 @@ def parse_dt(s):
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+def declares_no_ai(body):
+    """PR 模板里的「- [x] 本 PR 未使用 AI 工具」勾上了 = 声明没使用 AI。"""
+    return re.search(r"^\s*[-*]\s*\[[xX]\]\s*本 PR 未使用 AI 工具", body, re.M) is not None
+
+
 def has_answers(body):
     """模板里的每问写成 `N. 问题 答：……`；「答：」后面有内容（非占位）才算答了。"""
     if ANS_START not in body or ANS_END not in body:
@@ -136,7 +141,9 @@ def main():
         prs = paged("/repos/%s/%s/pulls" % (OWNER, repo), "&state=open&base=beta")
         for pr in prs:
             body = pr.get("body") or ""
-            if not body.rstrip().endswith("🤖🤖"):
+            # fail-closed：除非明确勾了「未使用 AI 工具」，否则都按 AI PR 处理
+            is_ai = body.rstrip().endswith("🤖🤖") or not declares_no_ai(body)
+            if not is_ai:
                 continue
             num = pr["number"]
             touched.add((repo, num))
@@ -177,7 +184,7 @@ def main():
                 marker = "<!-- ai-close-14 -->"
                 if not has_comment_marker(repo, num, marker):
                     call("POST", "/repos/%s/%s/issues/%d/comments" % (OWNER, repo, num),
-                         {"body": "⏰ 已超过 14 天仍未在 PR 描述里补「自证五问」，按《AI PR Policy》关闭。补全后欢迎重新开 PR。\n\n" + marker})
+                         {"body": "⏰ 已超过 14 天仍未在 PR 描述里补「自证五问」（也没有勾「本 PR 未使用 AI 工具」），按《AI PR Policy》关闭。补全后欢迎重新开 PR。\n\n" + marker})
                 call("PATCH", "/repos/%s/%s/pulls/%d" % (OWNER, repo, num), {"state": "closed"})
                 if todo is not None and todo.get("state") == "open":
                     call("PATCH", "/repos/%s/issues/%d" % (PRIVATE_REPO, todo["number"]), {"state": "closed"})
@@ -188,7 +195,7 @@ def main():
                 marker = "<!-- ai-remind-%d -->" % due
                 if not has_comment_marker(repo, num, marker):
                     call("POST", "/repos/%s/%s/issues/%d/comments" % (OWNER, repo, num),
-                         {"body": "⏰ 提醒：这个 PR 标了 🤖🤖，但 PR 描述里还没有补「自证五问」。\n"
+                         {"body": "⏰ 提醒：这个 PR 还没有在 PR 描述里补「自证五问」（或者没用 AI 的话，请勾上 PR 模板里的「本 PR 未使用 AI 工具」并保留模板）。\n"
                                   "距 14 天期限还有 **%d 天**（截止 %s UTC）。请编辑 PR 描述，在 %s / %s 之间补全 5 个回答；到期未补将按政策关闭。\n\n%s"
                                   % (due, deadline.strftime("%Y-%m-%d %H:%M"), ANS_START, ANS_END, marker)})
 
