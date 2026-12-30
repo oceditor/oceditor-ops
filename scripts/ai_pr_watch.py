@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 
 OWNER = "oceditor"
 REPOS = ("oceditor-webui", "oceditor-core", "oceditor-server", "oceditor-client")
-PRIVATE_REPO = os.environ.get("PRIVATE_REPO", "oceditor/oceditor-private")
+PRIVATE_REPO = os.environ.get("PRIVATE_REPO", "oceditor/oceditor-issues")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 ASSIGNEE = os.environ.get("ASSIGNEE", "xiaodi001-01")
 
@@ -83,16 +83,17 @@ def parse_dt(s):
 
 
 def has_answers(body):
+    """模板里的每问写成 `N. 问题 答：……`；「答：」后面有内容（非占位）才算答了。"""
     if ANS_START not in body or ANS_END not in body:
         return False
     block = body.split(ANS_START, 1)[1].split(ANS_END, 1)[0]
     got = set()
     for line in block.splitlines():
-        m = re.match(r"^\s*([1-5])[.、:：)）]\s*(.+)$", line.strip())
-        if not m:
+        m = re.match(r"^\s*([1-5])[.、:：)）]\s*(.*)$", line.strip())
+        if not m or "答：" not in m.group(2):
             continue
-        ans = m.group(2).strip()
-        if ans and ans not in ("（未填）", "(未填)", "未填", "-", "..."):
+        ans = m.group(2).split("答：", 1)[1].strip()
+        if ans and ans not in ("（未填）", "(未填)", "未填", "-", "...", "<在这里写>"):
             got.add(m.group(1))
     return len(got) == 5
 
@@ -135,7 +136,7 @@ def main():
         prs = paged("/repos/%s/%s/pulls" % (OWNER, repo), "&state=open&base=beta")
         for pr in prs:
             body = pr.get("body") or ""
-            if body.count("🤖") < 2:
+            if not body.rstrip().endswith("🤖🤖"):
                 continue
             num = pr["number"]
             touched.add((repo, num))

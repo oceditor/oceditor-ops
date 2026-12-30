@@ -28,5 +28,5 @@ jobs:
       - name: Run AI PR watch
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PRIVATE_REPO: oceditor/oceditor-private
+          PRIVATE_REPO: oceditor/oceditor-issues
         run: python3 scripts/ai_pr_watch.py
