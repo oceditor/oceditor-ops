@@ -1,6 +1,6 @@
-# oceditor-private
+# oceditor-ops
 
-OCEditor 的私有运维仓：放不在公开仓里跑的自动化。
+OCEditor 的运维仓：放自动化。
 
 ## AI PR Watch
 
