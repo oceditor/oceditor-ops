@@ -138,7 +138,7 @@ def main():
     touched = set()
 
     for repo in REPOS:
-        prs = paged("/repos/%s/%s/pulls" % (OWNER, repo), "&state=open&base=beta")
+        prs = paged("/repos/%s/%s/pulls" % (OWNER, repo), "&state=open")
         for pr in prs:
             body = pr.get("body") or ""
             # fail-closed：除非明确勾了「未使用 AI 工具」，否则都按 AI PR 处理
